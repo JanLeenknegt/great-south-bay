@@ -1,0 +1,13 @@
+{
+  "name": "great-south-bay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Great South Bay today and tomorrow: wind, tide, LIRR and ferry on one phone screen",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "data": "node scripts/build-data.mjs",
+    "test": "node --test"
+  }
+}

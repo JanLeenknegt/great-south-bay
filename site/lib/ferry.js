@@ -187,7 +187,19 @@ export function parseNote(note, lo, hi) {
 
 const RANGE = /([a-z]{3,9})\.?\s+(\d{1,2})(?:,?\s*(20\d\d))?\s*(?:thru|through|to|-|\u2013)\s*([a-z]{3,9})\.?\s+(\d{1,2})(?:,?\s*(20\d\d))?/i;
 const ONE_DATE = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:,?\s*(20\d\d))?$/i;
-const TITLE = (s) => /schedule/i.test(s) && /\b20\d\d\b/.test(s) && s.length < 120;
+
+/**
+ * Where each schedule starts: "Fair Harbor Fall Schedule 2026", or any short line with a year right
+ * above a date range ("Fair Harbor Winter 2027"). The "new schedule is available" banner is not one.
+ */
+function titleIndexes(events) {
+  const texts = events.flatMap((e, i) => (e.text ? [i] : []));
+  return texts.filter((i, n) => {
+    const s = events[i].text, m = RANGE.exec(events[texts[n + 1]]?.text ?? '');
+    if (!/\b20\d\d\b/.test(s) || s.length >= 120 || /\bavailable\b/i.test(s) || RANGE.test(s)) return false;
+    return /schedule/i.test(s) || !!(m && monthOf(m[1]) && monthOf(m[4]));
+  });
+}
 
 /** When a page has no table rows, group plain lines as: time, note*, time. */
 function flatToEvents(lines) {
@@ -222,18 +234,18 @@ export function parseFerryPage(html, fallbackYear = new Date().getFullYear()) {
     warnings.push('No table rows found; parsed from flattened text (less reliable).');
   }
   // One block of events per schedule title; anything before the first title is page chrome.
-  const starts = events.flatMap((e, i) => (e.text && TITLE(e.text) ? [i] : []));
-  if (!starts.length) { starts.push(0); warnings.push('No schedule title/year found; using fallback year.'); }
+  const starts = titleIndexes(events), titled = starts.length > 0;
+  if (!titled) { starts.push(0); warnings.push('No schedule title/year found; using fallback year.'); }
   const schedules = starts
-    .map((s, i) => parseBlock(events.slice(s, starts[i + 1]), fallbackYear, warnings))
+    .map((s, i) => parseBlock(events.slice(s, starts[i + 1]), titled, fallbackYear, warnings))
     .filter((s) => s.trips.length);
   if (!schedules.length) throw new ParseError('Rows were found but none could be turned into departures.');
   return { status: 'ok', schedules, warnings };
 }
 
-function parseBlock(events, fallbackYear, warnings) {
+function parseBlock(events, titled, fallbackYear, warnings) {
   const texts = events.filter((e) => e.text);
-  const title = texts[0] && TITLE(texts[0].text) ? texts[0].text : '';
+  const title = titled ? texts[0].text : '';
   const year = title ? Number(/\b(20\d\d)\b/.exec(title)[1]) : fallbackYear;
 
   let start = null, end = null;
@@ -284,7 +296,7 @@ function parseBlock(events, fallbackYear, warnings) {
       else if (cur && tail === undefined && /^h[23]$/.test(e.tag) && /^(starts?|begins?|ends?|last|also|does not|no service)\b/i.test(head) && dates.length) {
         const r = parseNote(e.text, lo, hi);              // a note under the section heading
         cur.start = r.start; cur.end = r.end; cur.also.push(...r.also); cur.excluded.push(...r.not);
-      } else if (e.tag === 'h2' && tail === undefined && !TITLE(e.text) && !/^no\b/i.test(head)) {
+      } else if (e.tag === 'h2' && tail === undefined && !(titled && e === events[0]) && !/^no\b/i.test(head)) {
         open(head.trim(), { dates: [], unknown: true });  // never file its rows under the previous heading
       }
       if (tail && cur) {
@@ -320,6 +332,34 @@ function parseBlock(events, fallbackYear, warnings) {
     }
   }
   return { title, start, end, closures, sections, trips };
+}
+
+// ------------------------------------------------------------------ service alerts
+
+/**
+ * The alerts in the site's own banner: [{ title, text, posted, slug }], empty when there are none.
+ * Every page carries them as JSON ("siteData":{..."warnings":[...]}). Throws when that is missing,
+ * so a site redesign is never mistaken for "no alerts".
+ */
+export function parseAlerts(html) {
+  const at = html.indexOf('"siteData":'), key = '"warnings":', from = at < 0 ? -1 : html.indexOf(key, at);
+  if (from < 0 || html[from + key.length] !== '[') throw new ParseError('No service alert data found on the page.');
+  const start = from + key.length;
+  let depth = 0, quoted = false, end = start;
+  for (; end < html.length; end++) {
+    const ch = html[end];
+    if (quoted) { if (ch === '\\') end++; else if (ch === '"') quoted = false; }
+    else if (ch === '"') quoted = true;
+    else if (ch === '[' || ch === '{') depth++;
+    else if ((ch === ']' || ch === '}') && --depth === 0) break;
+  }
+  const clean = (s) => String(s ?? '').replace(/[*_#]+/g, '').replace(/\s+/g, ' ').trim();
+  return JSON.parse(html.slice(start, end + 1))
+    .filter((a) => clean(a.title) && (!a.status || a.status === 'Live'))
+    .map((a) => ({
+      title: clean(a.title), text: clean(a.excerpt || a.content), posted: a.publishDate || a.createdAt || '',
+      slug: /^[a-z0-9-]+$/i.test(a.slug ?? '') ? a.slug : '',
+    }));
 }
 
 // ------------------------------------------------------------------ which boats run on a date

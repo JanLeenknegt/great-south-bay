@@ -77,12 +77,24 @@ function dayModel(i, date, W = pager.clientWidth - 52) {
   return { plan, wx, model };
 }
 
+/** The ferry company's own banner. The app does not work out which boats it affects, so it goes on both days. */
+function alertsHtml() {
+  const a = got.schedules.json?.alerts;
+  return (a?.items ?? []).map((x) => {
+    const posted = Date.parse(x.posted);
+    return `<a class="alert" href="https://fireislandferries.com/updates${x.slug ? '/' + x.slug : ''}" target="_blank" rel="noopener">
+      <strong>${esc(x.title)}</strong>${x.text ? `<span>${esc(x.text)}</span>` : ''}
+      <small>Fire Island Ferries${posted ? `, posted ${fmtStamp(posted)}` : ''}. Checked ${fmtStamp(a.fetchedAt)}. <u>Latest updates</u></small></a>`;
+  }).join('');
+}
+
 const CHANGE = { J: 'Change at Jamaica', B: 'Change at Babylon' };
+const changeHtml = (c) => (c ? `<span class="change" role="img" aria-label="${CHANGE[c]}" title="${CHANGE[c]}">${c}</span> \u2192 ` : '');
 function optionHtml(o, leg) {
-  const [pill, from, to] = leg === 'going' ? [`${o.wait} min to connect`, 'Penn', 'Bay Shore'] : [`train ${o.wait} min later`, 'Bay Shore', 'Penn'];
+  const waits = o.trains.map((t) => t.wait).join(' & ');
+  const pill = leg === 'going' ? `${waits} min to connect` : `train${o.trains.length > 1 ? 's' : ''} ${esc(waits)} min later`;
   return `<div class="card trip"><div class="trip-top"><span class="ferry">${fmtTime(o.ferry)}</span><span class="pill">${pill}</span></div>
-    <div class="trip-train"><span><strong>LIRR</strong> ${from} ${fmtTime(o.trainDepart)} \u2192 ${to} ${fmtTime(o.trainArrive)}</span>
-    ${o.change ? `<span class="change" role="img" aria-label="${CHANGE[o.change]}" title="${CHANGE[o.change]}">${o.change}</span>` : ''}</div>
+    <div class="trains">${o.trains.map((t) => `<div><strong>LIRR</strong> ${t.from} ${fmtTime(t.depart)} \u2192 ${changeHtml(t.change)}${t.to} ${fmtTime(t.arrive)}</div>`).join('')}</div>
     ${o.check ? `<div class="check">Check ferry note: ${esc(o.check)}</div>` : ''}</div>`;
 }
 
@@ -101,6 +113,7 @@ function render() {
     const scroll = page.scrollTop;
     swap(page, `<header><h1>Great South Bay ${DAYS[i]}</h1><div class="date">${longDate(date)}</div>
         ${i === 0 ? `<button class="round" data-a="save" aria-label="Save today's wind graph with session notes" ${wx ? '' : 'disabled'}><span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#0B5F69" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5V19M19 12L12 19L5 12"/></svg></span></button>` : ''}</header>
+      ${alertsHtml()}
       ${note ? `<div class="notice" role="status">${esc(note)}</div>` : ''}
       ${panelHtml(model, { asOf: got.wind.at ? `as of ${fmtStamp(got.wind.at)}` : '', empty: busy ? 'Loading\u2026' : got.wind.json ? 'No forecast for this day yet.' : 'Wind could not be loaded.' })}
       ${Object.keys(LEGS).map((leg) => legHtml(i, leg, plan[leg])).join('')}

@@ -15,7 +15,7 @@ h1 { margin: 0; font-size: min(26px, 6.7vw); font-weight: 700; letter-spacing: -
 #pager::-webkit-scrollbar, .page::-webkit-scrollbar, .form-body::-webkit-scrollbar { display: none; }
 .page {
   position: relative; flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
-  display: flex; flex-direction: column; gap: 8px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
   padding: max(20px, calc(env(safe-area-inset-top) + 8px)) 14px calc(24px + env(safe-area-inset-bottom));
 }
 .page > * { flex: none; }
@@ -30,14 +30,17 @@ header { position: relative; padding: 0 4px; }
 .round span { width: 36px; height: 36px; border-radius: 50%; background: #FFF; border: 1.5px solid #0B5F69; display: flex; align-items: center; justify-content: center; }
 .round:disabled { opacity: 0.35; cursor: default; }
 .notice { background: #FFF1D6; color: #6B4200; border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.4; }
+.alert { display: flex; flex-direction: column; gap: 2px; background: #FBE3DF; color: #7A1F12; border-radius: 10px; padding: 8px 12px; font-size: 12px; line-height: 1.35; text-decoration: none; }
+.alert strong { font-size: 13px; }
+.alert small { font-size: 11px; }
 .card { background: #FFF; border-radius: 14px; }
 .caps { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #3F524F; }
 
 /* wind panel */
 .panel { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; height: 16px; color: #3F524F; }
-.unit { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.asof { font-size: 11px; }
+.unit { display: flex; align-items: center; gap: 6px; }
+.unit, .asof { font-size: 11px; }
 .graph { position: relative; height: 110px; }
 .graph svg { position: absolute; left: 0; top: 0; }
 .graph-empty { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #3F524F; }
@@ -56,21 +59,21 @@ header { position: relative; padding: 0 4px; }
 .r-hour { height: 18px; font-size: 11px; font-weight: 600; line-height: 18px; color: #3F524F; }
 .r-ferry { height: 22px; font-weight: 700; line-height: 22px; white-space: nowrap; color: #0B5F69; }
 
-/* trips */
-.leg { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.town { height: 36px; width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 4px; text-align: left; }
+/* trips: compact enough for two trips each way, the returns with two trains each, on one phone screen */
+.leg { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.town { height: 32px; width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 4px; text-align: left; }
 .town-name { display: inline-flex; align-items: center; gap: 6px; background: #FFF; border: 1px solid #C3D1CE; border-radius: 999px; padding: 5px 10px 5px 12px; font-size: 13px; font-weight: 700; color: #0B5F69; }
-.popup { position: absolute; left: 4px; top: 38px; z-index: 10; width: 230px; background: #FFF; border-radius: 14px; box-shadow: 0 8px 24px rgba(20, 32, 31, 0.2), 0 0 0 1px #DCE5E3; padding: 4px; display: flex; flex-direction: column; }
+.popup { position: absolute; left: 4px; top: 34px; z-index: 10; width: 230px; background: #FFF; border-radius: 14px; box-shadow: 0 8px 24px rgba(20, 32, 31, 0.2), 0 0 0 1px #DCE5E3; padding: 4px; display: flex; flex-direction: column; }
 .popup button { height: 44px; display: flex; align-items: center; justify-content: space-between; border-radius: 10px; padding: 0 12px; font-size: 15px; font-weight: 500; }
 .popup [aria-pressed="true"] { font-weight: 700; background: #DCEFEF; }
 .veil { position: absolute; inset: 0; z-index: 5; cursor: default; }
-.trip { padding: 8px 14px; display: flex; flex-direction: column; gap: 5px; }
-.trip-top, .trip-train { display: flex; justify-content: space-between; align-items: center; }
-.ferry { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; line-height: 30px; color: #0B5F69; }
-.pill { background: #DCEFEF; color: #0B4F58; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.trip-train { min-height: 20px; font-size: 13px; line-height: 18px; }
-.trip-train strong { font-weight: 600; }
-.change { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1.5px solid #14201F; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1; }
+.trip { padding: 6px 14px; display: flex; flex-direction: column; gap: 2px; }
+.trip-top { display: flex; justify-content: space-between; align-items: center; }
+.ferry { font-size: 23px; font-weight: 700; letter-spacing: -0.01em; line-height: 26px; color: #0B5F69; }
+.pill { background: #DCEFEF; color: #0B4F58; border-radius: 999px; padding: 3px 10px; font-size: min(12px, 3.4vw); font-weight: 600; white-space: nowrap; }
+.trains { font-size: min(13px, 3.8vw); line-height: 18px; white-space: nowrap; }
+.trains strong { font-weight: 600; }
+.change { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; vertical-align: 1px; border: 1px solid #14201F; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 1; }
 .check { font-size: 12px; line-height: 1.4; color: #6B4200; }
 .none { padding: 16px 14px; font-size: 14px; line-height: 1.4; color: #3F524F; }
 

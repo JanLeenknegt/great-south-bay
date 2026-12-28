@@ -65,7 +65,7 @@ export function panelHtml(m, { asOf = '', empty = '' } = {}) {
   const cell = (c, cls, body, attrs = '') => `<div class="${cls}" ${attrs}>${body}</div>`;
   const ferryName = { '\u2192': 'Ferry out', '\u2190': 'Ferry back', '\u2192\u2190': 'Ferries out and back' };
   return `<div class="card panel">
-    <div class="panel-head"><span class="unit">${svg(ICON.wind, 16, 'role="img" aria-label="Wind"')}(KNOTS)</span><span class="asof">${asOf}</span></div>
+    <div class="panel-head"><span class="unit">${svg(ICON.wind, 16, 'role="img" aria-label="Wind"')}knots</span><span class="asof">${asOf}</span></div>
     <div class="graph">
       ${m.grid.length ? `<svg width="${m.W}" height="${H}" aria-hidden="true">
         ${m.grid.map(([, y]) => `<line x1="${PAD_L}" x2="${m.x2}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#DCE5E3"/>`).join('')}
@@ -138,7 +138,7 @@ export async function drawPicture({ date, model: m, session }) {
   const px = 26, top = 80;
   card(top, 288);
   strokes(ICON.wind, px, top + 12, 16 / 24, '#3F524F', 2);
-  text('(KNOTS)', px + 22, top + 12, 16, 13, 400, '#3F524F');
+  text('knots', px + 22, top + 12, 16, 11, 400, '#3F524F');
   const gy = top + 36, sy = gy + H + 8;
   for (const [v, y] of m.grid) {
     g.strokeStyle = '#DCE5E3'; g.lineWidth = 1;

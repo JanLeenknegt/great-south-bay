@@ -118,8 +118,17 @@ function render() {
       ${panelHtml(model, { asOf: got.wind.at ? `as of ${fmtStamp(got.wind.at)}` : '', empty: busy ? 'Loading\u2026' : got.wind.json ? 'No forecast for this day yet.' : 'Wind could not be loaded.' })}
       ${Object.keys(LEGS).map((leg) => legHtml(i, leg, plan[leg])).join('')}
       ${open?.day === i ? '<button class="veil" data-a="close" aria-label="Close the town list" tabindex="-1"></button>' : ''}`);
+    fit(page);
     page.scrollTop = scroll;
   });
+}
+
+/** Tightens the spacing on a page that would otherwise end less than 14px above the dots, or need scrolling. */
+function fit(page) {
+  page.classList.remove('tight');
+  const last = [...page.querySelectorAll('.leg')].at(-1);
+  const room = page.clientHeight - parseFloat(getComputedStyle(page).paddingBottom) - (last.offsetTop + last.offsetHeight);
+  page.classList.toggle('tight', room < 14);
 }
 
 pager.addEventListener('click', (ev) => {
@@ -155,7 +164,7 @@ dots.forEach((d, i) => d.addEventListener('click', () => pager.scrollTo({
 
 let width = pager.clientWidth;
 addEventListener('resize', () => {
-  if (pager.clientWidth === width) return;   // a phone keyboard only changes the height
+  if (pager.clientWidth === width) return pages.forEach(fit);   // a phone keyboard only changes the height
   width = pager.clientWidth;
   render();
 });

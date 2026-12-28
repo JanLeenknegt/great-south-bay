@@ -1,5 +1,8 @@
 /* Sizes and colours come from handoff/design/Main.dc.html (390x844). */
 * { box-sizing: border-box; }
+/* --under-dots: the dots reach 16px into the iPhone home bar's zone, which still clears the bar itself */
+:root { --safe-bottom: env(safe-area-inset-bottom, 0px); }
+#app { --under-dots: max(0px, var(--safe-bottom) - 16px); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #EEF3F2; }
 body { font-family: Inter, system-ui, sans-serif; color: #14201F; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 button, input { font-family: inherit; }
@@ -16,11 +19,11 @@ h1 { margin: 0; font-size: min(26px, 6.7vw); font-weight: 700; letter-spacing: -
 .page {
   position: relative; flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
   display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
-  padding: max(20px, calc(env(safe-area-inset-top) + 8px)) 14px calc(24px + env(safe-area-inset-bottom));
+  padding: max(20px, calc(env(safe-area-inset-top) + 8px)) 14px calc(20px + var(--under-dots));
 }
 .page > * { flex: none; }
-#dots { position: absolute; left: 0; right: 0; bottom: env(safe-area-inset-bottom); height: 24px; display: flex; justify-content: center; pointer-events: none; background: linear-gradient(rgba(238, 243, 242, 0), #EEF3F2 40%); }
-#dots button { width: 44px; height: 24px; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+#dots { position: absolute; left: 0; right: 0; bottom: var(--under-dots); height: 20px; display: flex; justify-content: center; pointer-events: none; background: linear-gradient(rgba(238, 243, 242, 0), #EEF3F2 40%); }
+#dots button { width: 44px; height: 20px; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 #dots span { width: 8px; height: 8px; border-radius: 50%; background: #B3C3C0; }
 #dots [aria-pressed="true"] span { background: #0B5F69; }
 
@@ -76,6 +79,15 @@ header { position: relative; padding: 0 4px; }
 .change { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; vertical-align: 1px; border: 1px solid #14201F; border-radius: 50%; font-size: 9px; font-weight: 700; line-height: 1; }
 .check { font-size: 12px; line-height: 1.4; color: #6B4200; }
 .none { padding: 16px 14px; font-size: 14px; line-height: 1.4; color: #3F524F; }
+
+/* set by app.js when a page does not fit the screen */
+.tight { gap: 4px; }
+.tight .panel { padding-block: 8px; gap: 6px; }
+.tight .leg { gap: 3px; }
+.tight .town { height: 28px; }
+.tight .town-name { padding-block: 4px; }
+.tight .popup { top: 30px; }
+.tight .trip { padding-block: 4px; gap: 1px; }
 
 /* session notes */
 #session { position: absolute; inset: 0; z-index: 30; }

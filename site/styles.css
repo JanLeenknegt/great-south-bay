@@ -53,9 +53,9 @@ header { position: relative; padding: 0 4px; }
 .col { position: absolute; top: 0; width: 28px; text-align: center; }
 .r-dir { height: 22px; display: flex; align-items: center; justify-content: center; }
 .r-rain { height: 20px; display: flex; align-items: center; justify-content: center; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: #1F6FB5; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #0B5F69; }
 .r-temp { height: 20px; font-size: 12px; line-height: 20px; }
-.r-tide { height: 22px; font-size: 16px; font-weight: 700; line-height: 22px; color: #1F4E8C; }
+.r-tide { height: 22px; font-size: 16px; font-weight: 700; line-height: 22px; color: #0B5F69; }
 .r-hour { height: 18px; font-size: 11px; font-weight: 600; line-height: 18px; color: #3F524F; }
 .r-ferry { height: 22px; font-weight: 700; line-height: 22px; white-space: nowrap; color: #0B5F69; }
 

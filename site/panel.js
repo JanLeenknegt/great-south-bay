@@ -17,6 +17,7 @@ const ICON = {
 const ROWS = [['dir', 'Wind direction', 3], ['rain', 'Rain', 24], ['temp', 'Temperature', 44], ['tide', 'Tide', 65], ['hour', 'Hour of day', 85], ['ferry', 'Ferry departures', 105]];
 const ARROW = 'M7 2L7 17M2.5 6.5L7 2L11.5 6.5';
 const FONT = 'Inter, system-ui, sans-serif';
+const TEAL = '#0B5F69';   // every icon, arrow and rain dot, the same as the ferry times
 
 /**
  * wx: windDay() result or null; tides: tideCols() result; going/back: ferry options for the arrows.
@@ -57,7 +58,7 @@ export function panelModel({ wx, tides, going, back, W }) {
   };
 }
 
-const svg = (paths, size, extra = '', color = '#3F524F', w = 2) =>
+const svg = (paths, size, extra = '', color = TEAL, w = 2) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}>${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
 
 export function panelHtml(m, { asOf = '', empty = '' } = {}) {
@@ -78,7 +79,7 @@ export function panelHtml(m, { asOf = '', empty = '' } = {}) {
     <div class="strip">
       ${ROWS.map(([k, label, top]) => svg(ICON[k], 16, `role="img" aria-label="${label}" style="top:${top}px"`)).join('')}
       ${m.cols.map((c) => `<div class="col" style="left:${(c.x - 14).toFixed(1)}px">
-        ${cell(c, 'r-dir', c.rot === null ? '' : `<svg role="img" aria-label="Wind from ${c.dir}" width="14" height="18" viewBox="0 0 14 18" style="transform:rotate(${c.rot}deg)"><path d="${ARROW}" fill="none" stroke="#14201F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`)}
+        ${cell(c, 'r-dir', c.rot === null ? '' : `<svg role="img" aria-label="Wind from ${c.dir}" width="14" height="18" viewBox="0 0 14 18" style="transform:rotate(${c.rot}deg)"><path d="${ARROW}" fill="none" stroke="${TEAL}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`)}
         ${cell(c, 'r-rain', c.rain ? '<span class="dot" role="img" aria-label="Rain likely"></span>' : '')}
         ${cell(c, 'r-temp', c.temp)}
         ${cell(c, 'r-tide', c.tide, c.tide ? `role="img" aria-label="${c.tide === '\u2191' ? 'High tide' : 'Low tide'}"` : '')}
@@ -137,7 +138,7 @@ export async function drawPicture({ date, model: m, session }) {
   // wind panel
   const px = 26, top = 80;
   card(top, 288);
-  strokes(ICON.wind, px, top + 12, 16 / 24, '#3F524F', 2);
+  strokes(ICON.wind, px, top + 12, 16 / 24, TEAL, 2);
   text('knots', px + 22, top + 12, 16, 11, 400, '#3F524F');
   const gy = top + 36, sy = gy + H + 8;
   for (const [v, y] of m.grid) {
@@ -153,7 +154,7 @@ export async function drawPicture({ date, model: m, session }) {
   };
   poly(m.gust, '#5694CA', 2.5, [6, 4]);
   poly(m.wind, '#0B7A85', 3, []);
-  for (const [k, , y] of ROWS) strokes(ICON[k], px, sy + y, 16 / 24, '#3F524F', 2);
+  for (const [k, , y] of ROWS) strokes(ICON[k], px, sy + y, 16 / 24, TEAL, 2);
   const mid = { align: 'center' };
   for (const c of m.cols) {
     const x = px + c.x;
@@ -161,14 +162,14 @@ export async function drawPicture({ date, model: m, session }) {
     if (c.wind) text(c.wind.text, x, gy + c.wind.top, 15, 12, 700, '#0B5F69', { ...mid, halo: true });
     if (c.rot !== null) {
       g.save(); g.translate(x, sy + 11); g.rotate((c.rot * Math.PI) / 180);
-      strokes([ARROW], -7, -9, 1, '#14201F', 2);
+      strokes([ARROW], -7, -9, 1, TEAL, 2);
       g.restore();
     }
-    if (c.rain) { g.fillStyle = '#1F6FB5'; g.beginPath(); g.arc(x, sy + 32, 4.5, 0, 7); g.fill(); }
+    if (c.rain) { g.fillStyle = TEAL; g.beginPath(); g.arc(x, sy + 32, 4.5, 0, 7); g.fill(); }
     text(c.temp, x, sy + 42, 20, 12, 400, '#14201F', mid);
-    text(c.tide, x, sy + 62, 22, 16, 700, '#1F4E8C', mid);
+    text(c.tide, x, sy + 62, 22, 16, 700, TEAL, mid);
     text(c.label, x, sy + 84, 18, 11, 600, '#3F524F', mid);
-    text(c.ferry, x, sy + 102, 22, c.ferry.length > 1 ? 12 : 16, 700, '#0B5F69', mid);
+    text(c.ferry, x, sy + 102, 22, c.ferry.length > 1 ? 12 : 16, 700, TEAL, mid);
   }
 
   // session card

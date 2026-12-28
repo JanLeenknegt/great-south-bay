@@ -2,7 +2,8 @@ name: Refresh schedules and publish
 
 on:
   schedule:
-    - cron: '17 8,20 * * *'   # twice a day
+    # Hourly by day, in UTC: 4:17am-7:17pm New York time in winter, 5:17am-8:17pm in summer.
+    - cron: '17 0,9-23 * * *'
   push:
     branches: [main]
   workflow_dispatch:

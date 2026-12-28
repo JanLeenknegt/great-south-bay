@@ -98,18 +98,37 @@ export async function drawPicture({ date, model: m, session }) {
   const font = (size, weight) => { g.font = `${weight} ${size}px ${FONT}`; };
 
   // Wrap the session answers first: they decide the height.
-  font(17, 600);
-  const rows = session.map(([k, v]) => {
+  const wide = (s) => g.measureText(s).width > 238;
+  const wrap = (text) => {
     const lines = [''];
-    for (const word of v.split(' ')) {
-      const next = (lines[lines.length - 1] + ' ' + word).trim();
-      if (g.measureText(next).width > 238 && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = next;
+    for (let word of text.split(/\s+/)) {
+      const next = (lines.at(-1) + ' ' + word).trim();
+      if (!wide(next)) { lines[lines.length - 1] = next; continue; }
+      if (lines.at(-1)) lines.push('');
+      while (wide(word)) {   // a word longer than a line, such as a web address
+        let n = word.length;
+        while (n > 1 && wide(word.slice(0, n))) n--;
+        lines.splice(-1, 1, word.slice(0, n), '');
+        word = word.slice(n);
+      }
+      lines[lines.length - 1] = word;
     }
-    return [k, lines];
-  });
-  const sessionTop = 20 + 52 + 8 + 288 + 8;
-  const sessionH = 12 + 19 + rows.reduce((h, [, l]) => h + 21 + l.length * 22, 0) + 4;
-  const HEIGHT = Math.ceil(sessionTop + sessionH + 16);
+    return lines;
+  };
+  const sessionTop = 20 + 52 + 8 + 288 + 8, PAD = 7;
+  const layout = (keepBreaks) => {
+    const rows = session.map(([k, v]) => {
+      const style = k === 'Notes' ? { size: 15, weight: 500, lh: 19 } : { size: 16, weight: 600, lh: 20 };
+      font(style.size, style.weight);
+      return { k, ...style, lines: (keepBreaks ? v.split(/\n+/) : [v]).filter((s) => s.trim()).flatMap((s) => wrap(s.trim())) };
+    });
+    return { rows, sessionH: 12 + 19 + rows.reduce((h, r) => h + 1 + 2 * PAD + r.lines.length * r.lh, 0) + 5 };
+  };
+  // One phone screen is 390x844. Line breaks typed in the notes are given up if they would make it longer.
+  const SCREEN = 844, heightOf = (l) => Math.ceil(sessionTop + l.sessionH + 16);
+  let fitted = layout(true);
+  if (heightOf(fitted) > SCREEN) fitted = layout(false);
+  const { rows, sessionH } = fitted, HEIGHT = heightOf(fitted);
   canvas.width = WIDTH * S; canvas.height = HEIGHT * S;
   g.scale(S, S);
   g.lineCap = g.lineJoin = 'round';
@@ -177,11 +196,11 @@ export async function drawPicture({ date, model: m, session }) {
   const caps = (s, y, lh) => text(s.toUpperCase(), 28, y, lh, 12, 700, '#3F524F', { spacing: 0.48 });
   caps('Session', sessionTop + 12, 15);
   let y = sessionTop + 31;
-  for (const [k, lines] of rows) {
+  for (const { k, lines, size, weight, lh } of rows) {
     g.fillStyle = '#E6EEEC'; g.fillRect(28, y, WIDTH - 56, 1);
-    caps(k, y + 11 + 1.5, 22);
-    lines.forEach((l, i) => text(l, 124, y + 11 + i * 22, 22, 17, 600, '#14201F'));
-    y += 21 + lines.length * 22;
+    caps(k, y + 1 + PAD + 1, lh);
+    lines.forEach((l, i) => text(l, 124, y + 1 + PAD + i * lh, lh, size, weight, '#14201F'));
+    y += 1 + 2 * PAD + lines.length * lh;
   }
   return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('Could not make the picture'))), 'image/png'));
 }

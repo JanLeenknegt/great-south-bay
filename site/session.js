@@ -14,7 +14,8 @@ const byKey = Object.fromEntries(GROUPS.map((g) => [g.key, g]));
 
 // Entries are { id, name }. Selections hold ids, so renaming an entry keeps it selected.
 let lists = load('lists') ?? Object.fromEntries(GROUPS.map((g) => [g.key, g.start.map((name, i) => ({ id: i + 1, name }))]));
-let picked, footage, editing, snapshot, picture = null;
+const NOTES_MAX = 200;   // keeps the saved picture within one phone screen
+let picked, footage, notes, editing, snapshot, picture = null;
 
 const root = document.getElementById('session');
 const saveLists = () => store('lists', lists);
@@ -25,7 +26,7 @@ const named = (key) => lists[key].filter((e) => e.name.trim());
 export function openSession(snap) {
   snapshot = snap;
   picked = Object.fromEntries(GROUPS.map((g) => [g.key, []]));
-  footage = false; editing = null;
+  footage = false; notes = ''; editing = null;
   root.hidden = false;
   document.getElementById('main').inert = true;
   renderForm();
@@ -72,7 +73,8 @@ function renderForm() {
     <header><h1 tabindex="-1">Session notes</h1><div class="date">${longDate(snapshot.date)}</div>
       <button class="round" data-a="cancel" aria-label="Cancel"><span>${X('#0B5F69', 16)}</span></button></header>
     <div class="form-body">${GROUPS.map(groupHtml).join('')}
-      <button class="card footage" role="checkbox" aria-checked="${footage}" data-a="footage" data-k="footage"><span class="box${footage ? ' on' : ''}" aria-hidden="true">${footage ? '\u2713' : ''}</span><span class="caps">Footage</span></button></div>
+      <button class="card footage" role="checkbox" aria-checked="${footage}" data-a="footage" data-k="footage"><span class="box${footage ? ' on' : ''}" aria-hidden="true">${footage ? '\u2713' : ''}</span><span class="caps">Footage</span></button>
+      <label class="card group"><span class="caps">Notes</span><textarea rows="3" maxlength="${NOTES_MAX}" placeholder="Conditions, gear, how it went\u2026" data-a="notes" data-k="notes">${esc(notes)}</textarea></label></div>
     <button class="primary" data-a="picture" data-k="picture"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5V19M19 12L12 19L5 12"/></svg>Save picture</button>
   </div>`);
   root.querySelector('.form-body').scrollTop = scroll;
@@ -92,6 +94,7 @@ const answers = () => {
   return [
     ['Buddies', names('buddies') || 'Solo'], ['Board', names('boards') || '\u2013'], ['Sail', names('sails') || '\u2013'],
     ['Neoprene', names('neo') || 'None'], ['Footage', footage ? 'Yes' : 'No'],
+    ...(notes.trim() ? [['Notes', notes.trim()]] : []),
   ];
 };
 
@@ -135,6 +138,7 @@ root.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-a]');
   if (!b) return;
   const { a, g: key } = b.dataset, id = Number(b.dataset.id);
+  if (a === 'notes') return;   // just typing
   if (a === 'cancel' || a === 'done') return close();
   if (a === 'picture') return void makePicture();
   if (a === 'deliver') return void deliver();
@@ -157,7 +161,8 @@ root.addEventListener('click', (ev) => {
 });
 
 root.addEventListener('input', (ev) => {
-  const { g: key, id } = ev.target.dataset;
+  const { a, g: key, id } = ev.target.dataset;
+  if (a === 'notes') notes = ev.target.value;
   if (!key) return;
   lists[key].find((e) => e.id === Number(id)).name = ev.target.value;
   saveLists();

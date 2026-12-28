@@ -15,7 +15,7 @@ Phones only install web apps from an `https://` address. `.github/workflows/publ
 3. Actions > "Refresh schedules and publish" > Run workflow. The address appears on the finished run.
 4. Open it on the phone. iPhone: Share > Add to Home Screen. Android: menu > Install app.
 
-It then refetches ferry and train schedules twice a day. GitHub emails you if a source stops working; the app keeps the last good copy.
+It then refetches ferry schedules, service alerts and train times every hour from early morning to evening, New York time. GitHub emails you if a source stops working; the app keeps the last good copy.
 
 ## Where things are
 - `site/` is the whole app. `site/lib/` holds the rules: `ferry.js` (page parser), `plan.js` (connections), `conditions.js` (wind, rain, tide).

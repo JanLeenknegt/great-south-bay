@@ -4,7 +4,7 @@
 
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { parseFerryPage } from '../site/lib/ferry.js';
+import { parseAlerts, parseFerryPage } from '../site/lib/ferry.js';
 import { TOWNS } from '../site/lib/plan.js';
 import { nyNow } from '../site/lib/time.js';
 import { Timetable } from './lirr.mjs';
@@ -27,9 +27,12 @@ export async function buildData(log = console.log) {
     return last ?? fallback;
   };
 
+  let alerts = null, alertError = new Error('no ferry page could be read');
   const ferry = Object.fromEntries(await Promise.all(TOWNS.map(async ({ id }) => {
     try {
-      const page = parseFerryPage((await get(FERRY(id))).toString('utf8'), Number(today.slice(0, 4)));
+      const html = (await get(FERRY(id))).toString('utf8');
+      try { alerts ??= { items: parseAlerts(html), fetchedAt: now }; } catch (err) { alertError = err; }   // the same on every page
+      const page = parseFerryPage(html, Number(today.slice(0, 4)));
       page.warnings.forEach((w) => log(`  note (${id}): ${w}`));
       return [id, { ...page, fetchedAt: now }];
     } catch (err) {
@@ -37,6 +40,8 @@ export async function buildData(log = console.log) {
       return [id, keep(`ferry ${id}`, err, last?.status !== 'error' ? last : null, { status: 'error', schedules: [] })];
     }
   })));
+
+  alerts ??= keep('ferry alerts', alertError, old?.alerts, null);
 
   const lirr = await get(GTFS)
     .then((zip) => {
@@ -48,9 +53,9 @@ export async function buildData(log = console.log) {
     .catch((err) => keep('lirr', err, old?.lirr, null));
 
   await mkdir(new URL('.', new URL('../site/data/schedules.json', import.meta.url)), { recursive: true });
-  await writeFile(FILE + '.tmp', JSON.stringify({ ferry, lirr }));
+  await writeFile(FILE + '.tmp', JSON.stringify({ ferry, alerts, lirr }));
   await rename(FILE + '.tmp', FILE);
-  log(`schedules.json written: ferries ${TOWNS.map((t) => `${t.id}=${ferry[t.id].status}`).join(' ')}; LIRR days ${Object.keys(lirr?.days ?? {}).length}`);
+  log(`schedules.json written: ferries ${TOWNS.map((t) => `${t.id}=${ferry[t.id].status}`).join(' ')}; alerts ${alerts?.items.length ?? 'unknown'}; LIRR days ${Object.keys(lirr?.days ?? {}).length}`);
   problems.forEach((p) => log(`PROBLEM ${p}`));
   return problems;
 }

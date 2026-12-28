@@ -123,18 +123,22 @@ export class Timetable {
     return out;
   }
 
-  /** Best trips as [depart, arrive, '' | 'J' | 'B'], each one worth taking, sorted by departure. */
+  /**
+   * Best trips as [depart, arrive, '' | 'J' | 'B'], each one worth taking, sorted by departure.
+   * Trips from Bay Shore also carry the minute they leave Babylon, when they stop there.
+   */
   trains(from, to, d) {
     const on = this.activeServices(d);
     const trips = [...this.calls.keys()].filter((id) => on.has(this.service.get(id)));
-    const all = this.legs(trips, from, to).map((x) => [x.dep, x.arr, '']);
+    const trip = (dep, arr, via, atBabylon) => (from === 'bayShore' && atBabylon != null ? [dep, arr, via, atBabylon] : [dep, arr, via]);
+    const all = this.legs(trips, from, to).map((x) => trip(x.dep, x.arr, '', this.calls.get(x.trip).B?.dep));
     for (const via of ['J', 'B']) {
       const second = this.legs(trips, via, to);
       for (const a of this.legs(trips, from, via)) {
         for (const b of second) {
           if (a.trip === b.trip) continue;
           const need = this.timed.has(`${via}|${a.trip}|${b.trip}`) ? 0 : this.minChange[via] ?? DEFAULT_CHANGE;
-          if (b.dep - a.arr >= need) all.push([a.dep, b.arr, via]);
+          if (b.dep - a.arr >= need) all.push(trip(a.dep, b.arr, via, via === 'B' ? b.dep : this.calls.get(a.trip).B?.dep));
         }
       }
     }
@@ -161,7 +165,7 @@ export class Timetable {
       const services = [...this.activeServices(d)].sort().join();
       if (!services) continue;
       if (!seen.has(services)) {
-        const set = { toBayShore: this.trains('penn', 'bayShore', d), toPenn: this.trains('bayShore', 'penn', d) };
+        const set = { toBayShore: this.trains('penn', 'bayShore', d), toPenn: this.trains('bayShore', 'penn', d), babylonToPenn: this.trains('B', 'penn', d) };
         const key = createHash('sha1').update(JSON.stringify(set)).digest('hex').slice(0, 8);
         sets[key] = set;
         seen.set(services, key);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
-import { OUT, BACK, parseFerryPage, parseDays, parseNote, parseTime, scheduleFor, departures } from '../site/lib/ferry.js';
+import { OUT, BACK, parseAlerts, parseFerryPage, parseDays, parseNote, parseTime, scheduleFor, departures } from '../site/lib/ferry.js';
 import { planGoing, planReturn, planLeg } from '../site/lib/plan.js';
 import { windDay, tideCols } from '../site/lib/conditions.js';
 import { addDays, fmtTime, nyNow, longDate, weekday } from '../site/lib/time.js';
@@ -96,6 +96,26 @@ test('live Saltaire and Ocean Beach', () => {
   same(on(live['ocean-beach'], '2026-12-29', BACK, 0), ['7:40am', '1:10pm', '4:15pm']);
 });
 
+test('two schedules on the real page of 28 Dec 2026: "Winter 2027" is its own schedule', () => {
+  const p = parseFerryPage(fix('live-fair-harbor-2'));
+  same([p.warnings, p.schedules.map((s) => [s.title, s.start, s.end])], [[], [
+    ['Fair Harbor Lat Fall Schedule 2026', '2026-11-09', '2026-12-31'], ['Fair Harbor Winter 2027', '2027-01-02', '2027-03-07']]]);
+  for (let d = '2026-12-05'; d < '2027-01-02'; d = addDays(d, 1))
+    for (const dir of [OUT, BACK]) same(on(p, d, dir), on(live['fair-harbor'], d, dir), `${d} ${dir}`);
+  assert.ok(on(p, '2027-01-02', OUT).length && on(p, '2027-01-04', BACK).length);
+  same(on(p, '2027-01-01', OUT), []);
+});
+
+test('service alerts come from the data behind the site banner', () => {
+  const html = (list) => `<script>x = {"path":"schedules","siteData":{"title":"Fire Island Ferries","warnings":${JSON.stringify(list)},"latest":[{"title":"Other"}]}}</script>`;
+  const a = { title: 'Service Suspended Monday, December 28', slug: 'service-suspended-monday-december-28', status: 'Live', publishDate: '2026-12-27T14:19:33.971Z', excerpt: 'All "service" [every town] resumes \\ Tuesday.', content: '**x**' };
+  same(parseAlerts(html([a])), [{ title: a.title, text: a.excerpt, posted: a.publishDate, slug: a.slug }]);
+  same(parseAlerts(html([{ ...a, excerpt: '', content: 'All service **suspended**.\n\nSorry', slug: '"><b>' }])).map((x) => [x.text, x.slug]), [['All service suspended. Sorry', '']]);
+  same(parseAlerts(html([{ ...a, status: 'Draft' }])), []);
+  same(parseAlerts(html([])), []);
+  assert.throws(() => parseAlerts('<html></html>'), /No service alert data/);
+});
+
 test('Dunewood: no schedules posted is an empty schedule; an unknown page is an error', () => {
   same(live.dunewood.status, 'none');
   assert.throws(() => parseFerryPage('<html><body><h1>Welcome</h1></body></html>'), /No departure rows/);
@@ -137,19 +157,36 @@ test('two schedules on one page; a dated table replaces the usual day; unknown h
 
 const tr = (a, b, c = '') => [t(a), t(b), c];
 const boats = (...xs) => xs.map((x) => ({ depart: t(x), note: '', uncertain: false }));
+const line = (x) => [x.from, fmtTime(x.depart), fmtTime(x.arrive), x.wait].join(' ');
 const ferries = (opts) => opts.map((o) => fmtTime(o.ferry));
 
 test('going: 15 minute buffer, latest feasible train, at most two', () => {
   assert.equal(planGoing([tr('8:00am', '9:45am')], boats('10:00am')).length, 1);
   assert.equal(planGoing([tr('8:00am', '9:45am')], boats('9:59am')).length, 0);
   const [o] = planGoing([tr('7:00am', '8:45am'), tr('8:15am', '9:45am'), tr('8:20am', '9:50am')], boats('10:00am'));
-  same([fmtTime(o.trainDepart), fmtTime(o.trainArrive), o.wait], ['8:15am', '9:45am', 15]);
+  same(o.trains.map(line), ['Penn 8:15am 9:45am 15']);
   same(ferries(planGoing([tr('6:00am', '7:30am'), tr('9:00am', '10:30am')], boats('8:30am', '11:00am', '2:00pm'))), ['8:30am', '11:00am']);
 });
 
-test('return: 60 minute buffer, last two feasible ferries, evening boats are off the strip', () => {
-  const [o] = planReturn([tr('2:19pm', '3:40pm'), tr('2:20pm', '3:41pm'), tr('3:20pm', '4:40pm')], boats('1:20pm'));
-  same([fmtTime(o.trainDepart), o.wait], ['2:20pm', 60]);
+test('return: which trains are listed, by the wait for the first one from Bay Shore', () => {
+  // Babylon trains every 10 minutes from 1:05pm, an hour to Penn; Bay Shore trips are at Babylon 15 minutes in.
+  const babylon = Array.from({ length: 30 }, (_, i) => [t('1:05pm') + i * 10, t('2:05pm') + i * 10, '']);
+  const list = (wait, bab = babylon) => {
+    const dep = t('1:00pm') + wait, bay = [[dep, dep + 75, 'B', dep + 15]];
+    return planReturn(bay, boats('1:00pm'), bab).flatMap((o) => o.trains.map(line));
+  };
+  same(list(44), ['Babylon 2:05pm 3:05pm 65']);                                    // too tight: Babylon only
+  same(list(45), ['Bay Shore 1:45pm 3:00pm 45', 'Babylon 2:05pm 3:05pm 65']);
+  same(list(50), ['Bay Shore 1:50pm 3:05pm 50', 'Babylon 2:15pm 3:15pm 75']);      // not the 2:05 it connects with
+  same(list(59), ['Bay Shore 1:59pm 3:14pm 59', 'Babylon 2:15pm 3:15pm 75']);
+  same(list(60), ['Bay Shore 2:00pm 3:15pm 60']);
+  same(list(90), ['Bay Shore 2:30pm 3:45pm 90']);
+  same(list(91), ['Babylon 2:05pm 3:05pm 65', 'Bay Shore 2:31pm 3:46pm 91']);
+  same(list(91, [tr('1:59pm', '2:59pm'), tr('2:46pm', '3:46pm')]), ['Bay Shore 2:31pm 3:46pm 91']);   // same train to Penn
+  same(planReturn([tr('1:50pm', '3:05pm')], boats('1:00pm')).flatMap((o) => o.trains.map(line)), ['Bay Shore 1:50pm 3:05pm 50']);   // older data
+});
+
+test('return: last two feasible ferries, evening boats are off the strip', () => {
   same(planReturn([tr('5:00pm', '6:20pm')], boats('4:30pm')), []);
   const got = planReturn([tr('5:00pm', '6:20pm'), tr('8:00pm', '9:20pm'), tr('9:30pm', '10:50pm')], boats('12:30pm', '2:30pm', '7:00pm', '8:30pm', '10:30pm'));
   same([ferries(got), got.map((x) => x.col)], [['7:00pm', '8:30pm'], [-1, -1]]);
@@ -197,6 +234,20 @@ test('direct trains, one change at Jamaica (5 min) or Babylon (timed), and no-ex
   same(tt.trains('bayShore', 'penn', '2026-12-03'), [[651, 725, '']]);
 });
 
+test('trips from Bay Shore carry their time at Babylon: a direct train, a change there, a change at Jamaica', () => {
+  const z = new Timetable(zip({
+    'stops.txt': STOPS, 'trips.txt': 'service_id,trip_id\nX,a\nX,b\nX,c\nX,d\nX,e',
+    'calendar_dates.txt': 'service_id,date,exception_type\nX,20261203,1',
+    'stop_times.txt': TIMES([
+      ['a', '09:00', 26, 1], ['a', '09:12', 27, 2], ['a', '10:10', 237, 4],
+      ['b', '12:00', 26, 1], ['b', '12:10', 27, 2], ['c', '12:16', 27, 1], ['c', '13:15', 237, 3],
+      ['d', '15:00', 26, 1], ['d', '15:11', 27, 2], ['d', '15:50', 102, 3], ['e', '15:56', 102, 1], ['e', '16:18', 237, 2],
+    ]),
+  }));
+  same(z.trains('bayShore', 'penn', '2026-12-03'), [[540, 610, '', 552], [720, 795, 'B', 736], [900, 978, 'J', 911]]);
+  same(z.trains('B', 'penn', '2026-12-03'), [[552, 610, ''], [736, 795, ''], [911, 978, 'J']]);
+});
+
 test('service calendar: weekend, removed and added days, after-midnight trains', () => {
   same(go('2026-12-05'), ['9:00am 10:20am ']);
   same(go('2026-12-25'), []);
@@ -210,7 +261,7 @@ test('empty lists say why', () => {
   const data = { ferry: live, lirr: tt.export('2026-12-01') };
   const msg = (town, d, leg = 'going') => planLeg(data, town, d, leg, 'today').message;
   const ok = planLeg(data, 'fair-harbor', '2026-12-03', 'going');
-  same([ferries(ok.options), ok.options[0].wait, ok.options[0].col], [['10:00am'], 29, 2]);
+  same([ferries(ok.options), ok.options[0].trains[0].wait, ok.options[0].col], [['10:00am'], 29, 2]);
   assert.equal(msg('dunewood', '2026-12-26'), 'No ferries scheduled for today.');
   assert.equal(msg('fair-harbor', '2026-12-25'), 'No ferries scheduled for today.');
   assert.equal(msg('fair-harbor', '2027-01-02'), 'No ferry schedule posted yet for today.');
